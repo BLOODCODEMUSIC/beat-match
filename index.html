@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no" />
-<title>BLOOD CODE — Beat Match</title>
+<title>BEAT MATCH</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
@@ -41,15 +41,33 @@
     font-size:90px;z-index:1;}
 
   svg.timing{position:absolute;inset:0;z-index:3;pointer-events:none;}
-  .ring-target{fill:none;stroke:rgba(255,255,255,.25);stroke-width:3;}
-  .ring-close{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round;
-    filter:drop-shadow(0 0 8px var(--accent));}
+  /* fixed target the approach ring lands on — bright and obvious */
+  .ring-target{fill:none;stroke:rgba(255,255,255,.55);stroke-width:4;}
+  .ring-target.hot{stroke:var(--cursor);stroke-width:6;filter:drop-shadow(0 0 14px var(--cursor));}
+  /* shrinking approach ring — the brightest thing on screen */
+  .ring-approach{stroke:var(--accent);stroke-width:8;
+    filter:drop-shadow(0 0 12px var(--accent));}
+  /* sharp on-beat strobe — fires exactly when the ring lands */
+  .ring-strobe{stroke:#fff;stroke-width:10;opacity:0;}
+  .ring-strobe.fire{animation:strobefire .22s ease-out;}
+  @keyframes strobefire{0%{opacity:1;stroke-width:16;filter:drop-shadow(0 0 24px #fff);}
+    100%{opacity:0;stroke-width:8;}}
 
-  /* the prompt (TAP or arrow) shown over the emote */
-  .prompt{position:absolute;z-index:4;font-family:"Orbitron",sans-serif;font-weight:900;
-    font-size:72px;color:var(--cursor);text-shadow:0 0 20px var(--cursor);
-    bottom:-6px;left:50%;transform:translateX(-50%);}
-  .prompt.dir{font-size:90px;}
+  /* ===== DDR-style prompt: big, color-coded, centered ===== */
+  .prompt{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:150px;height:150px;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;}
+  .prompt #promptGlyph{font-family:"Orbitron",sans-serif;font-weight:900;font-size:130px;line-height:1;
+    color:var(--cursor);text-shadow:0 0 24px var(--cursor),0 0 8px #000;}
+  /* per-direction colors, DDR-style */
+  .prompt.dir-left  #promptGlyph{color:#ff3df0;text-shadow:0 0 26px #ff3df0,0 0 8px #000;}
+  .prompt.dir-right #promptGlyph{color:#00e5ff;text-shadow:0 0 26px #00e5ff,0 0 8px #000;}
+  .prompt.dir-up    #promptGlyph{color:#4ade80;text-shadow:0 0 26px #4ade80,0 0 8px #000;}
+  .prompt.dir-down  #promptGlyph{color:#ffc400;text-shadow:0 0 26px #ffc400,0 0 8px #000;}
+  .prompt.tap       #promptGlyph{color:#fff;font-size:90px;text-shadow:0 0 26px var(--accent),0 0 8px #000;}
+  /* a tiny ready-pop when the prompt first appears */
+  .prompt.show{animation:promptin .18s ease-out;}
+  @keyframes promptin{0%{transform:translate(-50%,-50%) scale(.5);opacity:.4;}100%{transform:translate(-50%,-50%) scale(1);opacity:1;}}
 
   /* hit verdict flash */
   .verdict{position:absolute;top:40px;left:50%;transform:translateX(-50%);z-index:5;
@@ -80,8 +98,20 @@
   /* ===== particle canvas (behind UI, above bg) ===== */
   canvas#fx{position:absolute;inset:0;z-index:1;pointer-events:none;}
 
+  /* ===== scoreboard combo/charge bar ===== */
+  .combobar{position:absolute;top:58px;left:50%;transform:translateX(-50%);
+    width:340px;height:12px;border:1.5px solid var(--seg-stroke);border-radius:999px;
+    overflow:hidden;z-index:3;background:rgba(255,255,255,.03);}
+  .combobar-fill{height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,var(--good),var(--perfect),var(--accent));
+    box-shadow:0 0 12px rgba(var(--glowrgb),.7);transition:width .2s cubic-bezier(.2,1,.3,1);}
+  .combobar-ticks{position:absolute;inset:0;pointer-events:none;}
+  .combobar-ticks i{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.5);}
+  .combobar.surge{animation:comboSurge .4s ease-out;}
+  @keyframes comboSurge{0%{box-shadow:0 0 8px var(--accent);}50%{box-shadow:0 0 22px var(--accent);transform:translateX(-50%) scaleY(1.4);}100%{transform:translateX(-50%) scaleY(1);}}
+
   /* ===== multiplier ===== */
-  .multi{position:absolute;top:74px;left:50%;transform:translateX(-50%) scale(1);z-index:4;
+  .multi{position:absolute;top:84px;left:50%;transform:translateX(-50%) scale(1);z-index:4;
     font-family:"Orbitron",sans-serif;font-weight:900;font-size:30px;letter-spacing:1px;
     color:var(--accent);text-shadow:0 0 16px rgba(255,61,240,.7);opacity:.5;
     transition:opacity .2s, color .2s;}
@@ -149,6 +179,12 @@
       <div class="stat"><div class="l">BEST</div><div class="v" id="best">0</div></div>
     </div>
 
+    <!-- scoreboard combo/charge bar (fills with streak & multiplier) -->
+    <div class="combobar" id="comboBar">
+      <div class="combobar-fill" id="comboFill"></div>
+      <div class="combobar-ticks" id="comboTicks"></div>
+    </div>
+
     <!-- multiplier -->
     <div class="multi" id="multi">×1</div>
 
@@ -160,12 +196,14 @@
         <img id="emoteImg" alt="" />
       </div>
       <svg class="timing" viewBox="0 0 340 340">
-        <circle class="ring-target" cx="170" cy="170" r="150"></circle>
-        <circle class="ring-close" id="ringClose" cx="170" cy="170" r="150"
-          stroke-dasharray="942.5" stroke-dashoffset="0"
-          transform="rotate(-90 170 170)"></circle>
+        <!-- fixed target ring: the line the shrinking ring lands on -->
+        <circle class="ring-target" id="ringTarget" cx="170" cy="170" r="118"></circle>
+        <!-- bright strobe that fires exactly on the beat -->
+        <circle class="ring-strobe" id="ringStrobe" cx="170" cy="170" r="118" fill="none"></circle>
+        <!-- shrinking approach ring -->
+        <circle class="ring-approach" id="ringApproach" cx="170" cy="170" r="160" fill="none"></circle>
       </svg>
-      <div class="prompt" id="prompt">●</div>
+      <div class="prompt" id="prompt"><span id="promptGlyph">●</span></div>
     </div>
 
     <!-- energy / fever bar -->
@@ -183,7 +221,7 @@
     <div class="overlay" id="startOv">
       <div class="em"><img id="startEmote" alt=""></div>
       <h1>BEAT MATCH</h1>
-      <div class="sub">hit on the beat as the ring closes<br>● tap beats · ◄▲►▼ direction beats<br>keep the streak — it speeds up</div>
+      <div class="sub">when the ring lands on the circle:<br>● PINCH on tap beats<br>◄▲►▼ swipe the arrow shown<br>keep the streak — it speeds up</div>
       <div class="big pulse">PINCH ● TO START</div>
     </div>
 
@@ -196,7 +234,7 @@
       <div class="big pulse">PINCH ● TO RETRY</div>
     </div>
 
-    <div class="hint" id="hint">● tap · ◄▲►▼ direction · on the beat</div>
+    <div class="hint" id="hint">hit when the ring meets the circle · ● pinch or ◄▲►▼ swipe</div>
   </div>
 
 <script>
@@ -240,37 +278,46 @@ const RING_C=2*Math.PI*150;
 
 function tempoFromStreak(){
   // steady base, accelerates with streak (caps so it stays playable)
-  let ms = Math.max(420, 900 - Math.floor(state.streak/3)*60);
+  let ms = Math.max(520, 1100 - Math.floor(state.streak/3)*55);
   if(state.fever) ms = Math.max(300, ms*0.72);   // fever = faster, more frantic
   return ms;
 }
 
+const TARGET_R=118, START_R=160;   // approach ring shrinks from START_R onto TARGET_R
 function nextBeat(){
   if(!state.running)return;
   state.beatMs=tempoFromStreak();
-  // choose tap or direction beat (~40% direction once warmed up)
   const isDir = state.score>0 && Math.random()<0.42;
   state.beat = { dir: isDir ? DIRS[Math.floor(Math.random()*4)] : null, t0:performance.now(), dur:state.beatMs };
   state.awaiting=true; state.hit=false;
 
-  // show prompt
-  const p=$("prompt");
-  if(isDir){ p.className="prompt dir"; p.textContent=DIR_SYM[state.beat.dir]; }
-  else { p.className="prompt"; p.textContent="●"; }
+  // ----- big, color-coded DDR prompt, shown immediately so you read it early -----
+  const p=$("prompt"), g=$("promptGlyph");
+  p.className="prompt";
+  if(isDir){ p.classList.add("dir-"+state.beat.dir); g.textContent=DIR_SYM[state.beat.dir]; }
+  else { p.classList.add("tap"); g.textContent="PINCH"; g.style.fontSize="44px"; }
+  if(isDir) g.style.fontSize="";   // arrows use full size
+  p.classList.remove("show"); void p.offsetWidth; p.classList.add("show");
+  $("ringTarget").classList.remove("hot");
 
-  // animate ring closing
+  // ----- shrinking approach ring: clearly closes onto the fixed target -----
   cancelAnimationFrame(ringRAF);
+  let strobed=false;
   (function ring(now){
     const t=Math.min(1,(now-state.beat.t0)/state.beat.dur);
-    $("ringClose").setAttribute("stroke-dashoffset", RING_C*t); // unwinds to "empty" at hit moment
+    const r = START_R + (TARGET_R-START_R)*t;     // shrink from 160 -> 118
+    $("ringApproach").setAttribute("r", r.toFixed(1));
+    // ramp the target brighter as the ring closes in (last ~20%)
+    if(t>0.80) $("ringTarget").classList.add("hot");
+    // SHARP on-beat strobe at the moment of contact — the unmistakable "NOW"
+    if(t>=0.98 && !strobed){ strobed=true; beatStrobe(); }
     if(t<1 && state.awaiting){ ringRAF=requestAnimationFrame(ring); }
   })(performance.now());
 
-  // the "hit window" centers on beat end; if no input by t0+dur+grace => miss
   clearTimeout(beatTimer);
   beatTimer=setTimeout(()=>{
-    if(state.awaiting && !state.hit){ resolve(null); } // missed (no input)
-  }, state.beatMs + 180);
+    if(state.awaiting && !state.hit){ resolve(null); }
+  }, state.beatMs + 360);
 }
 
 /* ===== input resolution ===== */
@@ -282,8 +329,8 @@ function resolve(inputDir){
   // wrong direction on a direction beat = miss regardless of timing
   if(state.beat.dir && inputDir!==state.beat.dir && inputDir!==null){ verdict="MISS"; }
   else if(inputDir===null){ verdict="MISS"; }
-  else if(offset<=90){ verdict="PERFECT"; }
-  else if(offset<=180){ verdict="GOOD"; }
+  else if(offset<=160){ verdict="PERFECT"; }   // generous for gesture latency
+  else if(offset<=340){ verdict="GOOD"; }
   else { verdict="MISS"; }
 
   state.awaiting=false; state.hit=true;
@@ -298,7 +345,9 @@ function applyVerdict(v){
   if(v==="PERFECT"||v==="GOOD"){
     state.streak++;
     // multiplier climbs with streak: ×1 → ×2 at 5, ×3 at 10, ×4 at 20, ×5 at 30
+    const prevMulti=state.multi;
     state.multi = state.streak>=30?5 : state.streak>=20?4 : state.streak>=10?3 : state.streak>=5?2 : 1;
+    if(state.multi>prevMulti){ const cb=$("comboBar"); cb.classList.remove("surge"); void cb.offsetWidth; cb.classList.add("surge"); burst(300,90,"255,61,240",24); }
     const feverMult = state.fever?2:1;
     const base = v==="PERFECT"?100:50;
     state.score += base * state.multi * feverMult;
@@ -334,6 +383,9 @@ function applyVerdict(v){
   vd.classList.remove("show"); void vd.offsetWidth; vd.classList.add("show");
   updateStats(); updateJuice();
 
+  // brief blank between beats so the next prompt reads as fresh
+  $("promptGlyph").textContent="";
+  $("ringTarget").classList.remove("hot");
   setTimeout(()=>{ if(state.running) nextBeat(); }, state.fever?180:260);
 }
 
@@ -351,6 +403,13 @@ function updateJuice(){
   $("energyFill").style.width=pct+"%";
   $("energyWrap").classList.toggle("full", state.energy>=ENERGY_MAX && !state.fever);
   $("energyLabel").textContent = state.fever?"FEVER":(state.energy>=ENERGY_MAX?"READY!":"CHARGE");
+  // scoreboard combo bar: fills toward the next multiplier threshold
+  const MT=[0,5,10,20,30];
+  const s=state.streak;
+  let lo=0,hi=30;
+  for(let i=0;i<MT.length;i++){ if(s>=MT[i]){ lo=MT[i]; hi=MT[i+1]||30; } }
+  const cpct = s>=30 ? 100 : Math.min(100, ((s-lo)/(hi-lo))*100);
+  $("comboFill").style.width=cpct+"%";
 }
 function triggerFever(){
   state.fever=true; state.feverEnds=performance.now()+FEVER_MS;
@@ -391,6 +450,9 @@ function fxLoop(){
   parts=parts.filter(p=>p.life>0);
   requestAnimationFrame(fxLoop);
 }
+
+/* ===== on-beat strobe (the crisp NOW cue) ===== */
+function beatStrobe(){ const s=$("ringStrobe"); s.classList.remove("fire"); void s.getBBox(); s.classList.add("fire"); }
 
 /* ===== shake & flash ===== */
 function shake(){ const a=$("app"); a.classList.remove("shake"); void a.offsetWidth; a.classList.add("shake"); }
@@ -449,7 +511,9 @@ function endGame(){
   state.running=false; state.awaiting=false; state.fever=false;
   document.body.classList.remove("fever");
   clearTimeout(beatTimer); cancelAnimationFrame(ringRAF);
-  $("prompt").textContent="";
+  $("promptGlyph").textContent="";
+  $("ringTarget").classList.remove("hot");
+  $("ringApproach").setAttribute("r", START_R);
   $("overTitle").textContent = state.score>=1000 ? "NICE SET!" : "MISSED IT";
   setOverlayEmote("overEmote", state.score>=1000 ? "perfect" : "evil");
   $("finalScore").textContent=state.score.toLocaleString();
@@ -491,6 +555,10 @@ $("overOv").addEventListener("click",start);
 $("emote").addEventListener("click",()=>press("select"));
 
 /* init */
+(function buildTicks(){
+  const w=$("comboTicks"); // ticks at 5/10/20 within the 0..30 range
+  [5,10,20].forEach(v=>{ const i=document.createElement("i"); i.style.left=(v/30*100)+"%"; w.appendChild(i); });
+})();
 setEmote("cat");
 setOverlayEmote("startEmote","cat");
 updateStats(); updateJuice();
