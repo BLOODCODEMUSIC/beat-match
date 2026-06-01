@@ -326,8 +326,10 @@ function resolve(inputDir){
   const now=performance.now();
   const offset=Math.abs(now - (state.beat.t0+state.beat.dur)); // ms from ideal
   let verdict;
+  // explicit wrong-input (wrong gesture type) = miss regardless of timing
+  if(inputDir==="__wrong__"){ verdict="MISS"; }
   // wrong direction on a direction beat = miss regardless of timing
-  if(state.beat.dir && inputDir!==state.beat.dir && inputDir!==null){ verdict="MISS"; }
+  else if(state.beat.dir && inputDir!==state.beat.dir && inputDir!==null){ verdict="MISS"; }
   else if(inputDir===null){ verdict="MISS"; }
   else if(offset<=160){ verdict="PERFECT"; }   // generous for gesture latency
   else if(offset<=340){ verdict="GOOD"; }
@@ -526,11 +528,12 @@ function press(dir){           // dir = "left"/"up"/"right"/"down"/"select"
   if(!state.running)return;
   if(!state.awaiting)return;
   if(state.beat.dir){
-    // direction beat: only the matching arrow counts; select ignored
-    if(dir==="select")return;
-    resolve(dir);
+    // DIRECTION beat: only the matching arrow scores; pinch or wrong arrow = immediate miss
+    if(dir==="select"){ resolve("__wrong__"); return; }   // pinched on a direction beat
+    resolve(dir);                                          // resolve() checks if it matches
   } else {
-    // tap beat: select (or any arrow) counts as the tap
+    // TAP beat: only a pinch scores; swiping a direction = immediate miss
+    if(dir!=="select"){ resolve("__wrong__"); return; }    // swiped on a tap beat
     resolve("tap");
   }
 }
